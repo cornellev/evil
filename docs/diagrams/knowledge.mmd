@@ -1,0 +1,10 @@
+flowchart TB
+    conf("<b>Confluence</b><br/>pages and attachments")
+    drive("<b>Google Drive</b><br/>the team shared drive")
+    gh("<b>GitHub</b><br/>cornellev repos")
+    idx("<b>Indexer</b>, every hour<br/>drops restricted pages and passwords,<br/>splits pages into sections,<br/>adds meaning-based search")
+    search("<b>Search tools</b><br/>for Tern and your AI tools")
+    conf --> idx
+    drive --> idx
+    gh --> idx
+    idx --> search

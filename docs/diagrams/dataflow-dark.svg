@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 561.5835000000001 630.8" width="561.5835000000001" height="630.8" style="--bg:#0D1117;--fg:#DBDEE1;--line:#4E5058;--accent:#A78BFA;--muted:#949BA4;--surface:#232428;--border:#3A3C42">
+<style>
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="up" data-to="keep" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="167.97750000000002,87.80000000000001 167.97750000000002,135.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="keep" data-to="raw" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="167.97750000000002,189.60000000000002 167.97750000000002,213.60000000000002 300.05775000000006,213.60000000000002 300.05775000000006,237.60000000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="live" data-to="rec" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="432.13800000000003,87.80000000000001 432.13800000000003,135.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="rec" data-to="raw" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="432.13800000000003,189.60000000000002 432.13800000000003,213.60000000000002 300.05775000000006,213.60000000000002 300.05775000000006,237.60000000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="raw" data-to="cls" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="300.05775000000006,308.3 300.05775000000006,356.3" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="cls" data-to="out" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="300.05775000000006,410.1 300.05775000000006,458.1" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="out" data-to="tools" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="300.05775000000006,511.90000000000003 300.05775000000006,559.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="node" data-id="up" data-label="&lt;b&gt;Upload&lt;/b&gt;
+a recording from the website" data-shape="rounded">
+  <rect x="55.492500000000035" y="34" width="224.96999999999997" height="53.800000000000004" rx="10" ry="10" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="167.97750000000002" y="60.900000000000006" text-anchor="middle" font-size="13" font-weight="400" fill="var(--_text)"><tspan x="167.97750000000002" dy="-3.9000000000000012"><tspan font-weight="600">Upload</tspan></tspan><tspan x="167.97750000000002" dy="16.900000000000002">a recording from the website</tspan></text>
+</g>
+<g class="node" data-id="live" data-label="&lt;b&gt;Live feed&lt;/b&gt;
+from the car while it drives" data-shape="rounded">
+  <rect x="326.69250000000005" y="34" width="210.891" height="53.800000000000004" rx="10" ry="10" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="432.13800000000003" y="60.900000000000006" text-anchor="middle" font-size="13" font-weight="400" fill="var(--_text)"><tspan x="432.13800000000003" dy="-3.9000000000000012"><tspan font-weight="600">Live feed</tspan></tspan><tspan x="432.13800000000003" dy="16.900000000000002">from the car while it drives</tspan></text>
+</g>
+<g class="node" data-id="keep" data-label="Original kept exactly as uploaded,
+then checked by a background worker" data-shape="rounded">
+  <rect x="24" y="135.8" width="287.95500000000004" height="53.800000000000004" rx="10" ry="10" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="167.97750000000002" y="162.70000000000002" text-anchor="middle" font-size="13" font-weight="400" fill="var(--_text)"><tspan x="167.97750000000002" dy="-3.9000000000000012">Original kept exactly as uploaded,</tspan><tspan x="167.97750000000002" dy="16.900000000000002">then checked by a background worker</tspan></text>
+</g>
+<g class="node" data-id="rec" data-label="Live compiler records
+the run as it happens" data-shape="rounded">
+  <rect x="335.95500000000004" y="135.8" width="192.366" height="53.800000000000004" rx="10" ry="10" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="432.13800000000003" y="162.70000000000002" text-anchor="middle" font-size="13" font-weight="400" fill="var(--_text)"><tspan x="432.13800000000003" dy="-3.9000000000000012">Live compiler records</tspan><tspan x="432.13800000000003" dy="16.900000000000002">the run as it happens</tspan></text>
+</g>
+<g class="node" data-id="raw" data-label="&lt;b&gt;Raw data&lt;/b&gt;
+GPS, speed, voltage, current
+for every moment of the run" data-shape="rounded">
+  <rect x="185.72025000000002" y="237.60000000000002" width="228.675" height="70.7" rx="10" ry="10" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="300.05775000000006" y="272.95000000000005" text-anchor="middle" font-size="13" font-weight="400" fill="var(--_text)"><tspan x="300.05775000000006" dy="-12.350000000000001"><tspan font-weight="600">Raw data</tspan></tspan><tspan x="300.05775000000006" dy="16.900000000000002">GPS, speed, voltage, current</tspan><tspan x="300.05775000000006" dy="16.900000000000002">for every moment of the run</tspan></text>
+</g>
+<g class="node" data-id="cls" data-label="&lt;b&gt;Classifiers&lt;/b&gt;
+split each lap into 13 turns + 4 straights" data-shape="rounded">
+  <rect x="160.15575000000007" y="356.3" width="279.804" height="53.800000000000004" rx="10" ry="10" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="300.05775000000006" y="383.2" text-anchor="middle" font-size="13" font-weight="400" fill="var(--_text)"><tspan x="300.05775000000006" dy="-3.9000000000000012"><tspan font-weight="600">Classifiers</tspan></tspan><tspan x="300.05775000000006" dy="16.900000000000002">split each lap into 13 turns + 4 straights</tspan></text>
+</g>
+<g class="node" data-id="out" data-label="&lt;b&gt;Per turn, straight, lap and run&lt;/b&gt;
+time, distance, energy, mi/kWh" data-shape="rounded">
+  <rect x="182.75625000000008" y="458.1" width="234.60299999999995" height="53.800000000000004" rx="10" ry="10" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="300.05775000000006" y="485" text-anchor="middle" font-size="13" font-weight="400" fill="var(--_text)"><tspan x="300.05775000000006" dy="-3.9000000000000012"><tspan font-weight="600">Per turn, straight, lap and run</tspan></tspan><tspan x="300.05775000000006" dy="16.900000000000002">time, distance, energy, mi/kWh</tspan></text>
+</g>
+<g class="node" data-id="tools" data-label="Read-only tools for people and AI" data-shape="rounded">
+  <rect x="174.23475000000002" y="559.9" width="251.64600000000002" height="36.900000000000006" rx="10" ry="10" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="300.05775000000006" y="578.35" text-anchor="middle" font-size="13" font-weight="400" fill="var(--_text)" dy="4.55">Read-only tools for people and AI</text>
+</g>
+</svg>

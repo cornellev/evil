@@ -1,296 +1,256 @@
-# Electric Vehicle Intelligence Layer (EVIL)
+# EVIL: Electric Vehicle Intelligence Layer
 
-Raw + derived telemetry storage for CEV. Plain Python (stdlib `sqlite3`, no ORM)
-and plain SQL. Runs on an edge device, reached over Tailscale. Exposes its
-read-only tools over MCP (Streamable HTTP) for any client on the tailnet --
-`tern-llm`'s own harness, a CEV member's own Claude client, or `evil-ui`'s
-backend -- not just one fixed consumer.
+**The home repo for CEV's data tools.** EVIL keeps every telemetry recording the car makes, turns it into laps,
+turns, straights and energy numbers, and serves all of it, along with the team's docs, to people and AI agents
+through one set of read-only tools.
 
-Full design rationale (and the alternatives that were rejected) lives in
-`inference-agent/4.md` in this same working directory. This README is the
-"how it's built," that doc is the "why."
+This README covers the whole system first, then EVIL itself.
 
-## Getting started
+- [The system at a glance](#the-system-at-a-glance)
+- [Repos](#repos)
+- [Where it runs](#where-it-runs)
+- [Inside EVIL](#inside-evil)
+- [Running it](#running-it)
 
-```bash
-# 1. Load static reference data ONCE per track (skip if evil.db already has it)
-docker compose run --rm mcp-server python -m evil.scripts.seed_reference_data track        # packaged IMS 2026 track: 13 turns + 4 straights
-docker compose run --rm mcp-server python -m evil.scripts.seed_reference_data start-finish 42.0 -76.0 30
+---
 
-# 2. Run the MCP server -- what tern-llm, evil-ui, and CEV members' own
-#    Claude clients all connect to. Binds 0.0.0.0:8765, reachable over
-#    Tailscale automatically once the device is on the tailnet.
-docker compose up --build
+## The system at a glance
 
-# 3. Separately: the live compiler against the real ROS2 topic. Builds from
-#    Dockerfile.ros2 (ros:humble-ros-base), not this repo's default
-#    python:3.12-slim Dockerfile -- see the note below.
-docker compose --profile live up
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/system-dark.svg">
+  <img alt="How EVIL fits together: the car and team docs feed EVIL, which serves Tern, people's AI tools and evil-ui" src="docs/diagrams/system-light.svg">
+</picture>
+</p>
 
-# Or, offline / after a race: bulk-load a recorded session instead of step 3.
-docker compose run --rm mcp-server python -m evil.scripts.ingest_recording <recording.csv-or-.db3> <run-id>
+**Words you'll see:**
 
-# Recordings: `upload` (also started by the bare `docker compose up`) stores
-# every upload RAW and cataloged on :8766 and returns once it is stored; the
-# `worker` service then scans and parses it off the catalog's job queue.
-# evil-ui's backend proxies to it, or POST directly:
-#   curl -F files=@recording.db3 -F category=testing http://<host>:8766/recordings
-# (several -F files=@... for a rosbag folder: .db3 + metadata.yaml). Any file is
-# accepted, even unreadable ones; see recording-catalog-design.md.
-#
-# Moving an existing deployment to the catalog layout (once): the parsed DB is a
-# fresh file, so copy the reference data (turn geometry, start/finish) across:
-docker compose run --rm mcp-server python -m evil.scripts.migrate_reference_data \
-    --from /data/evil.db --to /data/parsed/uc26/evil_uc26.db
+| Word | Means |
+|---|---|
+| **Run** | One recording session of the car, from start to stop |
+| **Segment** | A piece of the track: the IMS track is cut into 13 turns and 4 straights |
+| **NUC** | The team's small always-on server (`cev-nuc`), where EVIL lives |
+| **thor** | A shared Jetson with a GPU, where Tern's AI model runs |
+| **MCP** | The standard way AI tools call outside tools; EVIL's tools are MCP tools |
+| **Tailnet** | The team's private network (Tailscale); everything here is only reachable on it |
+
+| If you want to... | Go to |
+|---|---|
+| Browse runs, upload a recording, ask Tern in a browser | **evil-ui**: `https://cev-evil.tail4ccb95.ts.net` |
+| Ask from Discord | @ the **evil** bot, or `/evil` |
+| Use the data from Claude Code, Codex or Cursor | **[evil-mcp](https://github.com/cornellev/evil-mcp)**: one install command |
+| See every tool call and Tern answer | **Phoenix**: `https://cev-traces.tail4ccb95.ts.net` |
+| See all the tools in one place | **Data Hub**: `http://cev-data/` |
+
+Everything is on the CEV tailnet (Tailscale).
+
+## Repos
+
+| Repo | What it is | Runs on |
+|---|---|---|
+| **[evil](https://github.com/cornellev/evil)** (this one) | Recording catalog, parsers, classifiers (segments, laps, efficiency), the live compiler, the MCP servers, team-knowledge search, tracing | NUC |
+| **[evil-ui](https://github.com/cornellev/evil-ui)** | Web app: runs / laps / turns tables, recordings and uploads, live status, a Tern chat panel | NUC |
+| **[tern-llm](https://github.com/cornellev/tern-llm)** | **Tern**, the agent that answers questions by calling EVIL's tools, plus the **evil Discord bot** (`bot/`) | thor (agent), NUC (bot) |
+| **[evil-mcp](https://github.com/cornellev/evil-mcp)** | One-command installer that connects your own AI client to EVIL and the team docs | your laptop |
+| **[mock-daq](https://github.com/cornellev/mock-daq)** | A fake car: publishes synthetic or replayed telemetry over ROS 2, the car's bag API, and the end-to-end live test stack | anywhere with Docker |
+| [RaceEngineerDashboard](https://github.com/cornellev/RaceEngineerDashboard) | RED, the live dashboard; asks Tern through its priority lane | pit laptop |
+| [Cross-TeamAnalysisToolbox](https://github.com/cornellev/Cross-TeamAnalysisToolbox) | CAT, the bag/CSV viewer; replays recordings straight from EVIL | NUC |
+
+## Where it runs
+
+| Host | Runs | Reached at |
+|---|---|---|
+| **cev-nuc** | EVIL (all services below), evil-ui, Phoenix, the Discord bot, CAT, the Data Hub page | Tailscale Services, below |
+| **thor** | Tern + a shared Ollama (gemma4 for answers, embeddinggemma for search) | `thor.tail4ccb95.ts.net:8000` |
+
+| Service name (`<name>.tail4ccb95.ts.net`) | What |
+|---|---|
+| `cev-data` | Data Hub landing page |
+| `cev-evil` | evil-ui |
+| `cev-mcp` | EVIL's curated MCP tools |
+| `cev-mcp-raw` | EVIL's raw-SQL MCP tools |
+| `cev-knowledge` | team-knowledge MCP tools |
+| `cev-traces` | Phoenix |
+| `cev-search` | SearXNG, Tern's web search |
+| `cev-cat` | CAT |
+
+---
+
+## Inside EVIL
+
+### Data flow
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/dataflow-dark.svg">
+  <img alt="How a recording becomes laps, turns and energy numbers" src="docs/diagrams/dataflow-light.svg">
+</picture>
+</p>
+
+- **Raw is never thrown away.** Every upload is kept as-is in the catalog, deduplicated, with a manifest. A parser
+  or classifier fix can be re-applied to all of history (`reparse`, `reclassify`).
+- **Strict schemas.** Recordings are matched against `evil.telemetry.v1`, the transitional duty-cycle shape and
+  `v2` (`src/evil/schemas/`). Live and uploaded data go through the same pipeline (`ingestion/pipeline.py`).
+  Anything that matches none is stored and marked `skipped`, never guessed.
+- **Live data has its own file.** The live compiler writes `evil_uc26_live.db`, so a big upload parse never blocks
+  live writes. When the full recording of the same session is uploaded later, it is linked to the live run and
+  preferred by default.
+- **Classifiers are incremental.** Each one keeps its own cursor and lookback margin and declares what it depends
+  on (`laps` depends on `segments`), so a new classifier is one file plus one line in `registered_classifiers.py`.
+
+### Track segments and efficiency
+
+The IMS track is 17 segments in lap order: 13 turns and 4 straights
+(`src/evil/data/ims_2026_segments.json`).
+
+| # | Segment | Length | | # | Segment | Length |
+|---|---|---|---|---|---|---|
+| 1 | Turn 1-2 | 150 m | | 10 | Turn 10 | 150 m |
+| 2 | Turn 3 | 108 m | | 11 | **Straight 10-11** | 144 m |
+| 3 | Turn 4 | 192 m | | 12 | Turn 11 | 131 m |
+| 4 | Turn 5 | 92 m | | 13 | **Straight 11-12** | 229 m |
+| 5 | Turn 6 | 58 m | | 14 | Turn 12 | 103 m |
+| 6 | **Straight 6-7** (stop) | 664 m | | 15 | Turn 13 | 160 m |
+| 7 | Turn 7 | 140 m | | 16 | Turn 14 | 278 m |
+| 8 | Turn 8 | 95 m | | 17 | **Straight 14-1** (stop) | 987 m |
+| 9 | Turn 9 | 105 m | | | | |
+
+(stop) = holds one of the two compulsory competition stops per lap.
+
+- Official T1 and T2 are one segment because cars take the outer path.
+- Each segment starts at a **gate**, a ~80 m line across the road (GPS error at the gates is ~6.5 m). Segments tile
+  the lap; crossing times are interpolated between fixes, and energy is cut at the same instants. Dropouts
+  (>5 s or >120 m between fixes) drop the open segment instead of inventing one.
+- **Efficiency** is miles per kWh, the same math as RED: power = max(0, V × I), energy = trapezoid over the DAQ
+  clock, distance = sum of fix-to-fix ECEF distances. Stored per turn, straight, lap and run.
+- Because of the stops, Straight 6-7 and Straight 14-1 aren't comparable to the other straights.
+- Locations are auto-labelled by GPS (IMS = competition, B Lot = testing).
+
+### Services
+
+| Service | Port | What |
+|---|---|---|
+| `mcp-server` | 8765 | Curated read-only tools over MCP (Streamable HTTP) |
+| `upload` | 8766 | Write side: `/recordings` (upload, edit, reparse), `/locations`, `/system/status` |
+| `mcp-raw` | 8767 | Free-form read-only SQL over stored recordings and the catalog, in a sandboxed child process |
+| `worker` | | Job queue: `fast` lane (scans), `deep` lane (parses, the only DB writer), `cache` lane (CAT) |
+| `knowledge` | 8768 | Team-knowledge MCP tools, served from the index only |
+| `knowledge-indexer` | | Builds the knowledge index: hourly incremental, nightly full |
+| `search` | 8769 | SearXNG, the self-hosted web search Tern uses |
+| `tailnet-whois` | 8770 | Turns a caller's IP into their Tailscale login for traces (profile `tailnet`) |
+| `live-compiler` | | Joins the car's DDS discovery server and writes live runs (profile `live`) |
+
+Writes never go through MCP. Uploads, the worker and the live compiler are separate processes.
+
+### MCP tools
+
+| Server | Tools |
+|---|---|
+| **evil** (curated) | `list_runs` · `list_laps` · `list_turns` · `list_straights` · `list_track_segments` · `get_turn` · `get_straight` · `compare_laps` · `compare_turn_instances` · `get_live_status` · `get_live_window` · `list_recordings` · `describe_recording` · `find_nas_files` · `read_only_sql` |
+| **evil-raw** | `query_recording_sql` · `recording_schema` · `catalog_sql` |
+| **cev-knowledge** | `search_team_knowledge` · `get_document` · `knowledge_sql` · `repo_activity` · `repo_changes` · `search_code` |
+
+- Every call opens its own read-only connection (SQLite WAL), so any number of clients read at once.
+- `read_only_sql` allows one `SELECT`/`WITH` on a `mode=ro` connection with a row cap and a step budget; a fuzz test
+  throws adversarial SQL at it.
+- Everything that comes back from a recording or a doc is untrusted data, and the server instructions say so.
+
+### Team knowledge (`src/evil/knowledge/`)
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/knowledge-dark.svg">
+  <img alt="How team docs from Confluence, Drive and GitHub become searchable" src="docs/diagrams/knowledge-light.svg">
+</picture>
+</p>
+
+- **Sources:** the Confluence `cev` space (pages and attachments), the team's shared Google Drive (through a
+  read-only service account), and the `cornellev` GitHub repos (READMEs, docs and text files, through a read-only
+  GitHub App, plus live activity, PRs and code search).
+- **Filters run before anything is stored:** restricted pages and their children, pages labelled `no-tern`,
+  credential lines, tables and key-shaped strings. Pages and files whose titles say they hold credentials are
+  stored as a title + link only, and their body is never read.
+- **Search** mixes keywords (FTS5) and meaning (embeddings from Tern's `/embed` on thor). When thor is down it falls
+  back to keyword-only.
+- Only the indexer holds the Confluence token; the server answers from the index alone.
+- Credentials, none in git: `knowledge.env` (`KNOWLEDGE_CONFLUENCE_TOKEN`), `secrets/drive-key.json` (Drive service
+  account), `secrets/github-app.pem` + `KNOWLEDGE_GITHUB_APP_ID` (GitHub App). Drive and GitHub are simply off
+  without their key.
+
+### Tracing
+
+Every MCP tool call from every client becomes a span in Arize Phoenix:
+- what's recorded: arguments, result (first 4 KB), timing, errors
+- **who called**: their Tailscale login and device, looked up by `tailnet-whois`, or Tailscale Serve's identity
+  headers for callers through a `cev-*` service
+
+Tern's questions carry their trace context, so EVIL's spans nest under the question that caused them. Tracing is off
+unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and a tool call never waits on it. Phoenix has its own compose project
+in `observability/` (90-day retention).
+
+### Layout
+
 ```
-
-All of the above share the same `evil-data` volume (see `docker-compose.yml`),
-so the CLI commands and the running `mcp-server`/`upload`/`worker` services see the
-same data: `catalog.db` (recordings + job queue), `raw/` (originals) and
-`parsed/uc26/evil_uc26.db` (what the MCP tools read).
-
-`live-compiler` builds from `Dockerfile.ros2` (`ros:humble-ros-base`), not
-this repo's default `Dockerfile` -- `mcp-server`/`upload` stay on the lighter
-`python:3.12-slim` image since they never import `evil.ingestion.ros2_source`
-(the only module here that needs `rclpy`). It runs with `network_mode: host`
-since ROS2's default DDS discovery relies on multicast, which isn't reliable
-across an isolated docker bridge network. Real `rclpy` verification used a
-separate mock publisher, see `../mock-daq` -- confirmed working: `mock-daq`'s
-containerized publisher genuinely publishes over rclpy, and this image
-genuinely builds, starts, imports `Ros2Source`, and writes `evil.db` to the
-mounted `/data` volume (not the ephemeral container filesystem -- this
-surfaced and fixed a real bug where `run_live_compiler.py`'s `--db` default
-never read `EVIL_DB_PATH`, so the volume mount was silently a no-op).
-Publisher and compiler now have a real automated cross-container test --
-`../mock-daq/tests/e2e/smoke_cross_container_round_trip.sh` builds both
-images, seeds a real db, runs both containers on the same topic, and checks
-for real ingested rows. It currently SKIPs (not fails) here: `mock-daq`'s
-own e2e test found this dev environment's DDS discovery doesn't work at
-all, even for a publisher and subscriber in the *same* container/network
-namespace (confirmed via the official `ros2 topic list` CLI hanging
-indefinitely there too). That's a WSL2 networking limitation, not something
-specific to crossing a container boundary -- expect this to behave
-differently on a real Linux host (the actual NUC).
-
-`docker compose` (the v2 plugin) is installed and confirmed working in this
-environment now -- `mcp-server`, `upload`, and `live-compiler` have each been
-built and started for real via `docker compose up`, not just syntax-checked.
-
-## Layout
-
-```
-schema/                 SQL DDL, applied in filename order, idempotent
+schema/                     SQL DDL (main DB + catalog), applied in order, idempotent
 src/evil/
-  db.py                       connect() / connect_readonly() / apply_schema()
-  models.py                   RawSample -- the transport-independent tick shape
-  ingest.py                   writes a RawSample into raw tables + main_snapshot
-  geo.py                      haversine distance helper
-  registered_classifiers.py   ALL_CLASSIFIERS -- the one list ingestion and the live compiler both use
-  ingestion/
-    base.py                IngestionSource protocol (the ROS2/Zenoh seam)
-    normalize.py           shared flatten + alias-match: every source routes through this
-    replay_source.py       list-backed source, used by tests and offline replay
-    ros2_source.py         today's live transport: rclpy subscriber on /spi_data
-    csv_file_source.py     bulk historical ingestion from a CSV export
-    rosbag_file_source.py  bulk historical ingestion from a rosbag2 .db3 file
-  classifiers/
-    base.py             Classifier protocol + ClassifierSpec
-    registry.py         topological sort by depends_on
-    runner.py           incremental tick(): per-classifier cursor + margin
-    metrics.py          energy / distance / efficiency (ported from the Race Engineer Dashboard)
-    segments.py         gate-based segmentation: turns AND straights, each with duration/distance/energy/efficiency
-    laps.py             depends_on=["main_snapshot","segments"]: per-lap totals, turn count, efficiency
-  tools/
-    get_turn.py                 "how was I in turn X"
-    compare_turn_instances.py   "what could I have done better" (this turn, across attempts)
-    compare_laps.py             same, across two laps (energy, avg speed, turn count, duration)
-    turn_name_matching.py       digit-normalized fallback so "3" also resolves to "Turn 3"
-    list_runs.py, list_turns.py, list_laps.py, list_straights.py
-                                 browsing-shaped (paginated, no lookup needed) -- for evil-ui
-    catalog_tools.py            list_recordings / describe_recording / find_nas_files over catalog.db (read-only)
-    read_only_sql.py            constrained fallback: SELECT/WITH-only, row cap, step budget
-    registry.py                 binds tools to a connection, Ollama-shaped schemas (used by tests)
-  mcp_server.py             exposes the tools above over MCP / Streamable HTTP (:8765)
-  mcp_raw_server.py         separate server (:8767): query_recording_sql / catalog_sql
-  rawquery.py, rawquery_child.py   the sandbox those two tools run in
-  upload_server.py          write-only HTTP: /recordings (catalog), /system/status, /locations, legacy /upload
-  catalog.py                recording catalog: staging, dedup, manifests, jobs, backup, status
-  parser.py, scan.py        container readers + strict schema match; the cheap level-1 scan
-  schemas/telemetry_v1.py   the strict evil.telemetry.v1 payload definition
-  worker.py, parse_job.py   job queue worker (fast/deep lanes) and the isolated parse subprocess
-  scripts/
-    seed_reference_data.py  load the track (track_segments) / start_finish_line; reclassify.py rebuilds derived tables
-    ingest_recording.py     bulk-load a recorded CSV or rosbag .db3 as historical data
-    migrate_reference_data.py  copy track geometry into the new parsed DB
-    run_live_compiler.py    the production entry point: live Ros2Source + ALL_CLASSIFIERS
-tests/                  pytest, one file per module above
-tests/e2e/              bash scripts exercising the real running server, see below
+  catalog.py                recordings: staging, dedup, manifests, jobs, backups
+  scan.py · parser.py       cheap scan, then strict parse into raw tables
+  schemas/                  telemetry v1, v1 duty-cycle, v2 (strict)
+  ingestion/                sources (ROS 2, rosbag, CSV, replay) + the shared pipeline
+  classifiers/              runner (cursors), segments, laps, metrics
+  tools/                    the curated MCP tools
+  mcp_server.py             curated server (:8765)
+  mcp_raw_server.py         raw-SQL server (:8767) + rawquery sandbox
+  upload_server.py          write API (:8766)
+  worker.py · parse_job.py  job lanes + isolated parse subprocess
+  bag_service.py            follows the car's record button for live runs
+  knowledge/                team-knowledge indexer, search and server (:8768)
+  telemetry.py · tailnet.py tracing + caller identity
+  scripts/                  seed track, reclassify, ingest a file, run the live compiler
+observability/              Phoenix compose
+tests/                      pytest (one file per module) · tests/e2e/ real-server smokes
 ```
 
-## Why a cursor per classifier, not one shared one
+---
 
-Called a cursor here, not the industry-standard "watermark" (Spark/Flink's
-term for the same concept) -- this project also has an LLM harness, and
-"watermark" collides with LLM output-watermarking (SynthID and similar). Same
-mechanism, different name.
-
-Each classifier declares its own `lookback_margin_s` (how long to wait before
-it's willing to call a row "final") and its own `depends_on` (raw data, or
-another classifier's name, forming a DAG). `laps` depends on
-`segments` without the runner changing. A new classifier is one file plus one
-line in `registered_classifiers.py` -- see `classifiers/segments.py` for the
-pattern to copy. Details and the alternatives considered (CDC, broker
-offsets, dirty-flag columns) are in `inference-agent/4.md` section 4.
-
-## Ingestion, the generic normalizer, and a possible Zenoh migration
-
-`IngestionSource` is the seam between however data arrives and how it's
-stored. The actual wire format is JSON everywhere already -- `/spi_data` is
-a `std_msgs/String` carrying a JSON snapshot, a CSV row is a flat JSON-shaped
-object with string values, and a rosbag's recorded messages are the same
-JSON strings CDR-encoded. `ingestion/normalize.py` handles all of it once:
-flatten nested dicts to dotted keys, normalize casing/punctuation, alias-match
-against canonical fields. `Ros2Source`, `CsvFileSource`, and
-`RosbagFileSource` all route through it -- extending to a new field or a
-future Zenoh payload shape means editing one alias table, not writing a new
-per-format parser. If autonomy's Zenoh move stays inside ROS2 (`rmw_zenoh`),
-`Ros2Source` likely doesn't change at all; if it goes native, a new
-`ZenohSource` is one file that hands its JSON payload to the same
-normalizer. See `inference-agent/4.md` section 6.
-
-## MCP server: why it lives here, and the concurrency design
-
-The tool functions live here (not in `tern-llm` or `evil-ui`) because
-they're schema-coupled to these tables, and MCP colocated with EVIL on one
-device makes this code EVIL's public API. Each tool call in `mcp_server.py`
-opens its own short-lived `connect_readonly()` connection and runs the
-blocking query via a thread offload -- never a connection shared across
-calls, which wouldn't be safe for concurrent use. There is deliberately no
-single-in-flight lock here (unlike `tern-llm`'s `/ask` endpoint): that lock
-protects one scarce local LLM inference slot, which doesn't exist on this
-side, since external MCP clients run their own model inference elsewhere.
-SQLite's WAL mode (already set in `db.connect()`) lets any number of
-readers proceed alongside the single ingestion writer without blocking
-each other.
-
-Writes never go through MCP -- uploads, the worker and bulk ingestion are
-separate processes, same reasoning as why `read_only_sql` is generic-but-read-only:
-a bad write is a categorically worse failure than a bad read.
-
-## Team knowledge (cev-knowledge)
-
-A third MCP server next to `mcp-server` (:8765) and `mcp-raw` (:8767): search over the team's Confluence `cev`
-space for Tern and people's agents (plan: `harness/cev-knowledge-plan-2026-11.md`; code: `src/evil/knowledge/`).
-
-- `knowledge-indexer`: the only service with the Confluence token (`knowledge.env`, not in git:
-  `KNOWLEDGE_CONFLUENCE_TOKEN=...`). Copies the space into `knowledge.db` (volume `knowledge-data`): full pass on
-  first start and nightly (03:00 New York), incremental hourly. Filters run before anything is stored: restricted
-  pages and their children, label `no-tern`, credential-titled pages, credential lines/tables/sections, key-shaped
-  strings. Read-only by construction (GET requests only). One pass by hand:
-  `docker compose run --rm --no-deps -T knowledge-indexer python -m evil.knowledge.indexer --once [--full]`.
-- `knowledge` (:8768): exactly two tools, `search_team_knowledge` and `get_document`, served from the index only.
-  `GET /healthz` = page/chunk counts + last pass (503 until a pass succeeded).
-- Search is keyword (FTS5/BM25, title > heading > text, work logs / meeting notes pushed down, one section per page);
-  Drive links found in matching sections come back as link-only results. Embeddings, the glossary and live Drive
-  search are later phases of the plan.
-- Tests: `tests/test_knowledge.py` (fake Confluence), `tests/e2e/smoke_knowledge_server.sh` (real HTTP).
-
-## Tracing (Phoenix)
-
-Every MCP tool call, from every client, can be traced to Arize Phoenix: arguments (the SQL, for
-`read_only_sql`), the result (truncated to 4 KB), timing, errors, the client's name and IP, and who
-called: the caller's Tailscale login and device (`evil.user`, `evil.device`), looked up from the
-NUC's tailscaled by the `tailnet-whois` service (`src/evil/tailnet.py`). Nobody configures anything;
-shared tagged machines (thor, the DAQ) get a device name but no person. Tern's questions arrive with
-their trace context, so EVIL's spans nest under the question that caused them. See
-`src/evil/telemetry.py` and `harness/observability-design.md`.
-
-Off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set (compose reads `EVIL_OTLP_ENDPOINT` from `.env`,
-e.g. `http://<NUC tailnet IP>:6006`). Spans export in the background and are dropped if Phoenix is
-down, so a tool call never waits on or fails because of tracing. Phoenix itself runs as its own
-compose project: `docker compose -p phoenix -f observability/docker-compose.yml up -d`
-(needs `PHOENIX_TAILNET_IP` in `observability/.env`); traces are kept 90 days.
-Caller names need `COMPOSE_PROFILES=tailnet` and `EVIL_WHOIS_URL=http://tailnet-whois:8770` in `.env`
-(only on a host running Tailscale).
-
-## Running tests
+## Running it
 
 ```bash
-python3 -m venv .venv
-.venv/bin/pip install -r requirements-dev.txt
-.venv/bin/python -m pytest                        # unit, in-process (no network) -- includes a
-                                                   # Hypothesis fuzz test for read_only_sql
-./tests/e2e/smoke_mcp_server.sh                   # real server, real MCP client, real HTTP
-./tests/e2e/smoke_mcp_server_tailscale.sh         # same, over this machine's real tailnet IP
-./tests/e2e/smoke_mcp_server_concurrency.sh       # 15 real concurrent MCP clients against one server
-./tests/e2e/smoke_ingest_recording.sh             # real CLI subprocess, CSV
-./tests/e2e/smoke_ingest_recording_rosbag.sh      # same, rosbag .db3
+# .env: SEARXNG_SECRET (openssl rand -hex 32) is required; docker-compose.yml lists every other variable
+docker compose up -d --build    # mcp-server, upload, mcp-raw, worker, knowledge, knowledge-indexer, search
+
+# once per database: load the IMS track
+docker compose run --rm mcp-server python -m evil.scripts.seed_reference_data track
+
+# live, pointed at the car (DISCOVERY_SERVER_IP, BAG_SERVICE_URL in .env)
+docker compose --profile live up -d live-compiler
 ```
 
-`tests/test_read_only_sql_fuzz.py` throws ~200 random/adversarial query
-strings per run at `read_only_sql` (a mix of pure noise and real SQL
-fragments -- `DROP TABLE`, `ATTACH DATABASE`, injection-shaped strings,
-etc.), asserting the one property that actually matters: no input, however
-malformed, ever changes a row. It still passes with the `_DISALLOWED`
-keyword regex removed entirely (checked by hand) -- the connection's own
-`mode=ro` backstops it at the SQLite driver level, genuine defense in depth,
-not a gap in the test.
+Upload a recording from evil-ui, or directly:
 
-`smoke_mcp_server_concurrency.sh` fires 15 real, concurrent MCP client
-sessions (mixed `read_only_sql`/`list_runs`) at one real running server,
-proving the "each call opens its own connection, WAL mode lets readers
-proceed alongside each other" design actually holds under concurrent load,
-not just in isolation.
+```bash
+curl -F files=@recording.db3 -F category=testing http://<host>:8766/recordings   # several -F for a bag folder
+```
 
-The tailscale variant is a genuine reachability proof where `tailscale` is
-installed and connected (this dev machine is on CEV's real tailnet --
-`cev-nuc` is visible in `tailscale status`), not a simulation. It skips
-cleanly where tailscale isn't available. It proves the `0.0.0.0` bind serves
-an external interface, not just loopback -- it does **not** prove `cev-nuc`
-specifically can serve this, since that needs the server actually deployed
-there. Not done here on purpose: deploying to or otherwise touching
-`cev-nuc` is a real, shared team device, not something to do without it
-being asked for.
+After changing the track or the efficiency math, rebuild the derived tables:
 
-## Not yet built
+```bash
+docker compose run --rm mcp-server python -m evil.scripts.reclassify --db /data/parsed/uc26/evil_uc26.db
+```
 
-- More classifiers beyond `turns`/`laps`/`straights` -- "events" turned out
-  to be a general term for whatever gets formulated next (voltage-sag /
-  current-spike / power-mismatch anomaly detection ported from
-  `Race-GPT/main.py`'s `precheck()` is the strongest concrete candidate,
-  since that logic is already proven, just never persisted as EVIL rows) --
-  deliberately left out of this pass.
-- Running `LiveCompiler` (`scripts/run_live_compiler.py`) against a real
-  `Ros2Source` in production. The service loop itself is built and tested
-  (event-driven wake, bounded fallback interval, incremental classification
-  proven via a delayed `ReplaySource` in `tests/test_run_live_compiler.py`).
-  A real mock publisher exists now (`../mock-daq`, matching
-  `uc26_sensor_reader`'s exact telemetry shape) to exercise the live
-  `rclpy` half specifically, but that round trip hasn't been run anywhere
-  yet -- it needs ROS2 Humble on a matching Ubuntu 22.04 environment,
-  see `mock-daq/README.md` for why (Humble targets Jammy, not this dev
-  machine's Noble).
-- A watcher that uploads (or registers) `tailscale-ros-telemetry`'s rosbag
-  recordings automatically when they finish -- today a human uploads them.
-- `evil.telemetry.v2` (the later payload shape: `errcount`, `duty_cycle`):
-  deferred, such recordings are stored and `skipped`. Autonomy planner data and
-  the Zenoh recording format also wait for real samples.
-- Deploying this server to `cev-nuc` and confirming a client elsewhere on
-  the tailnet can reach it -- verified here over this dev machine's own
-  tailnet interface only.
+### Tests
 
-## Track segments and efficiency
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python -m pytest                        # unit + integration, no network
+./tests/e2e/smoke_mcp_server.sh                   # real server, real MCP client
+./tests/e2e/smoke_mcp_server_concurrency.sh       # 15 concurrent MCP sessions
+./tests/e2e/smoke_knowledge_server.sh             # knowledge server over HTTP
+```
 
-`src/evil/data/ims_2026_segments.json` defines the track as 17 segments in lap order (13 turns, 4 straights;
-official T1+T2 are one segment, "Turn 1-2", because cars take the outer path). Each segment starts at a gate: a
-line ~80 m wide across the road, generous against GPS error (about 6.5 m at the gates). A segment instance runs
-from crossing its gate to crossing the next, so segments tile the lap; crossing times are interpolated between
-GPS fixes, and energy is cut at the same instants. Dropouts (>5 s or >120 m between fixes) discard the open
-segment instead of inventing one.
+The full live path (fake car → DDS → live compiler → MCP → Tern → RED) is tested end to end in
+[mock-daq](https://github.com/cornellev/mock-daq)'s `e2e/` stack.
 
-Efficiency is miles per kWh, same as the Race Engineer Dashboard: power = max(0, V x I), energy = trapezoid
-over the DAQ clock, distance = sum of ECEF fix-to-fix distances. It is stored per turn, straight, lap and run
-(`run_summary`) and returned by `get_turn`, `get_straight`, `compare_*`, `list_*`.
+---
 
-After changing the track or the math, run `python -m evil.scripts.reclassify --db <path>`. Opening an older
-database drops the derived tables (not raw data) and they are rebuilt this way.
+<sub>Diagrams: the `.mmd` sources in `docs/diagrams/` are rendered with [beautiful-mermaid](https://github.com/lukilabs/beautiful-mermaid). After editing one: `cd docs/diagrams && npm install && npm run render`.</sub>

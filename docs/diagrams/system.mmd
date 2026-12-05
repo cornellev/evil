@@ -1,0 +1,16 @@
+flowchart TB
+    car("<b>The car</b><br/>telemetry, live while it drives<br/>or uploaded after a run")
+    docs("<b>Team docs</b><br/>Confluence, Google Drive, GitHub")
+    evil("<b>EVIL</b>, on the team server<br/>keeps every run and works out<br/>laps, turns, energy and efficiency")
+    tern("<b>Tern</b><br/>the team's AI assistant")
+    agents("<b>Your AI tools</b><br/>Claude Code, Codex, Cursor")
+    ui("<b>evil-ui</b><br/>website to browse and upload")
+    discord("Discord bot")
+    red("Race Engineer Dashboard")
+    car --> evil
+    docs --> evil
+    evil --> tern
+    evil --> agents
+    evil --> ui
+    tern --> discord
+    tern --> red

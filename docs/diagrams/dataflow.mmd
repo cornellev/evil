@@ -1,0 +1,12 @@
+flowchart TB
+    up("<b>Upload</b><br/>a recording from the website")
+    live("<b>Live feed</b><br/>from the car while it drives")
+    keep("Original kept exactly as uploaded,<br/>then checked by a background worker")
+    rec("Live compiler records<br/>the run as it happens")
+    raw("<b>Raw data</b><br/>GPS, speed, voltage, current<br/>for every moment of the run")
+    cls("<b>Classifiers</b><br/>split each lap into 13 turns + 4 straights")
+    out("<b>Per turn, straight, lap and run</b><br/>time, distance, energy, mi/kWh")
+    tools("Read-only tools for people and AI")
+    up --> keep --> raw
+    live --> rec --> raw
+    raw --> cls --> out --> tools

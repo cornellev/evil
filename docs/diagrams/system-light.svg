@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 815.18175 444.1" width="815.18175" height="444.1" style="--bg:#FFFFFF;--fg:#2E3338;--line:#B5BAC1;--accent:#7C3AED;--muted:#5C5E66;--surface:#F7F7F9;--border:#E3E5E8">
+<style>
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="car" data-to="evil" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="294.35483333333326,113.15 294.35483333333326,132.925 420.46424999999994,132.925 420.46424999999994,152.7" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="docs" data-to="evil" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="556.2923333333332,96.25 556.2923333333332,132.925 420.46424999999994,132.925 420.46424999999994,152.7" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="evil" data-to="tern" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="420.46424999999994,223.39999999999998 420.46424999999994,241.4 187.79624999999996,241.4 187.79624999999996,259.40000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="evil" data-to="agents" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="420.46424999999994,223.39999999999998 420.46424999999994,241.4 420.46424999999994,241.4 420.46424999999994,259.40000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="evil" data-to="ui" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="420.46424999999994,223.39999999999998 420.46424999999994,241.4 674.9917499999999,241.4 674.9917499999999,259.40000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="tern" data-to="discord" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="187.79624999999996,313.20000000000005 187.79624999999996,337.20000000000005 88.6905,337.20000000000005 88.6905,361.20000000000005" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="tern" data-to="red" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="187.79624999999996,313.20000000000005 187.79624999999996,337.20000000000005 286.90199999999993,337.20000000000005 286.90199999999993,361.20000000000005" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="node" data-id="car" data-label="&lt;b&gt;The car&lt;/b&gt;
+telemetry, live while it drives
+or uploaded after a run" data-shape="rounded">
+  <rect x="183.35183333333327" y="42.45" width="222.00599999999997" height="70.7" rx="10" ry="10" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="294.35483333333326" y="77.80000000000001" text-anchor="middle" font-size="13" font-weight="400" fill="var(--_text)"><tspan x="294.35483333333326" dy="-12.350000000000001"><tspan font-weight="600">The car</tspan></tspan><tspan x="294.35483333333326" dy="16.900000000000002">telemetry, live while it drives</tspan><tspan x="294.35483333333326" dy="16.900000000000002">or uploaded after a run</tspan></text>
+</g>
+<g class="node" data-id="docs" data-label="&lt;b&gt;Team docs&lt;/b&gt;
+Confluence, Google Drive, GitHub" data-shape="rounded">
+  <rect x="429.35783333333325" y="42.45" width="253.86899999999994" height="53.800000000000004" rx="10" ry="10" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="556.2923333333332" y="69.35000000000001" text-anchor="middle" font-size="13" font-weight="400" fill="var(--_text)"><tspan x="556.2923333333332" dy="-3.9000000000000012"><tspan font-weight="600">Team docs</tspan></tspan><tspan x="556.2923333333332" dy="16.900000000000002">Confluence, Google Drive, GitHub</tspan></text>
+</g>
+<g class="node" data-id="evil" data-label="&lt;b&gt;EVIL&lt;/b&gt;, on the team server
+keeps every run and works out
+laps, turns, energy and efficiency" data-shape="rounded">
+  <rect x="293.15925" y="152.7" width="254.60999999999993" height="70.7" rx="10" ry="10" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="420.46424999999994" y="188.04999999999998" text-anchor="middle" font-size="13" font-weight="400" fill="var(--_text)"><tspan x="420.46424999999994" dy="-12.350000000000001"><tspan font-weight="600">EVIL</tspan>, on the team server</tspan><tspan x="420.46424999999994" dy="16.900000000000002">keeps every run and works out</tspan><tspan x="420.46424999999994" dy="16.900000000000002">laps, turns, energy and efficiency</tspan></text>
+</g>
+<g class="node" data-id="tern" data-label="&lt;b&gt;Tern&lt;/b&gt;
+the team's AI assistant" data-shape="rounded">
+  <rect x="93.46574999999996" y="259.40000000000003" width="188.661" height="53.800000000000004" rx="10" ry="10" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="187.79624999999996" y="286.3" text-anchor="middle" font-size="13" font-weight="400" fill="var(--_text)"><tspan x="187.79624999999996" dy="-3.9000000000000012"><tspan font-weight="600">Tern</tspan></tspan><tspan x="187.79624999999996" dy="16.900000000000002">the team&#39;s AI assistant</tspan></text>
+</g>
+<g class="node" data-id="agents" data-label="&lt;b&gt;Your AI tools&lt;/b&gt;
+Claude Code, Codex, Cursor" data-shape="rounded">
+  <rect x="306.12674999999996" y="259.40000000000003" width="228.67499999999998" height="53.800000000000004" rx="10" ry="10" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="420.46424999999994" y="286.3" text-anchor="middle" font-size="13" font-weight="400" fill="var(--_text)"><tspan x="420.46424999999994" dy="-3.9000000000000012"><tspan font-weight="600">Your AI tools</tspan></tspan><tspan x="420.46424999999994" dy="16.900000000000002">Claude Code, Codex, Cursor</tspan></text>
+</g>
+<g class="node" data-id="ui" data-label="&lt;b&gt;evil-ui&lt;/b&gt;
+website to browse and upload" data-shape="rounded">
+  <rect x="558.80175" y="259.40000000000003" width="232.38" height="53.800000000000004" rx="10" ry="10" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="674.9917499999999" y="286.3" text-anchor="middle" font-size="13" font-weight="400" fill="var(--_text)"><tspan x="674.9917499999999" dy="-3.9000000000000012"><tspan font-weight="600">evil-ui</tspan></tspan><tspan x="674.9917499999999" dy="16.900000000000002">website to browse and upload</tspan></text>
+</g>
+<g class="node" data-id="discord" data-label="Discord bot" data-shape="rounded">
+  <rect x="24" y="361.20000000000005" width="129.381" height="36.900000000000006" rx="10" ry="10" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="88.6905" y="379.65000000000003" text-anchor="middle" font-size="13" font-weight="400" fill="var(--_text)" dy="4.55">Discord bot</text>
+</g>
+<g class="node" data-id="red" data-label="Race Engineer Dashboard" data-shape="rounded">
+  <rect x="177.38099999999997" y="361.20000000000005" width="219.04199999999994" height="36.900000000000006" rx="10" ry="10" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="286.90199999999993" y="379.65000000000003" text-anchor="middle" font-size="13" font-weight="400" fill="var(--_text)" dy="4.55">Race Engineer Dashboard</text>
+</g>
+</svg>

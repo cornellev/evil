@@ -1,0 +1,7 @@
+{
+  "name": "diagrams",
+  "private": true,
+  "type": "module",
+  "scripts": { "render": "node render.mjs" },
+  "devDependencies": { "beautiful-mermaid": "1.1.3" }
+}
