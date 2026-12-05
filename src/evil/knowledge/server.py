@@ -139,7 +139,29 @@ def _indexed_github(conn, file_id: str, section) -> dict | None:
         name = fid.removeprefix("https://github.com/")
         row = conn.execute("SELECT id FROM pages WHERE source = 'github' AND lower(title) = lower(?)",
                            (name.split("/", 1)[1] if name.lower().startswith(ORG.lower() + "/") else name,)).fetchone()
+    if row is None:
+        row = _github_by_path(conn, fid)
     return search_mod.get_document(conn, row["id"], section, source="github") if row else None
+
+
+def _github_by_path(conn, file_id: str):
+    """An indexed repo doc named without its repo, or with a wrong one (seen 12-05: "gh:cornellev/cev-lib/chuds/README.md"
+    and "cev-lib/chuds/README.md" for gh:cornellev/car:cev-lib/chuds/README.md, both failed and the answer skipped the
+    doc): the one file whose path in its repo matches, trying the whole path, then without its first part (a wrong
+    repo name), never a bare file name. Several matches: say which, so the next call can pick."""
+    rest = re.sub(r"^(?:gh:)?(?:https://github\.com/)?(?:" + re.escape(ORG) + r"/)?", "", file_id.strip(), flags=re.I)
+    rest = rest.split(":", 1)[-1].strip("/")
+    for rel in dict.fromkeys([rest, rest.partition("/")[2]]):
+        if "/" not in rel:          # a bare file name ("README.md") would pick some repo's top file: not a match
+            continue
+        rows = conn.execute("SELECT id FROM pages WHERE source = 'github' AND substr(lower(id), -length(?) - 1) = ':' || lower(?)",
+                            (rel, rel)).fetchall()
+        if len(rows) == 1:
+            return rows[0]
+        if len(rows) > 1:
+            raise ToolError(f"{file_id!r} matches several repo files: " + ", ".join(r["id"] for r in rows[:6])
+                            + ". Use one of these ids.")
+    return None
 
 
 def _live_github(client: gh.GitHubClient, file_id: str, section) -> dict | None:

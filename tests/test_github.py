@@ -598,3 +598,30 @@ def test_a_repo_or_folder_reads_as_its_readme_and_files(gdb, tmp_path):
     assert folder["url"].endswith("/tree/main/pi-image")
     with pytest.raises(Exception, match="no file or folder"):
         _data(_call(server, "get_document", {"source": "github", "id": "evil/nope/missing.py"}))
+
+
+def test_a_repo_doc_named_without_its_repo_still_opens(gdb):
+    # Seen 12-05: "gh:cornellev/cev-lib/chuds/README.md" and "cev-lib/chuds/README.md" for a file in another repo.
+    from evil.knowledge.server import _indexed_github
+    gi.sync_github(gdb, FakeGitHub(), now=NOW)
+    knowledge, setup = "gh:cornellev/evil:src/evil/knowledge/README.md", "gh:cornellev/evil:docs/setup.md"
+    for asked, want in (("gh:cornellev/src/evil/knowledge/README.md", knowledge),      # repo left out
+                        ("src/evil/knowledge/README.md", knowledge),
+                        ("gh:cornellev/wrong-repo/src/evil/knowledge/README.md", knowledge),   # wrong repo
+                        ("docs/setup.md", setup)):
+        doc = _indexed_github(gdb, asked, None)
+        assert doc is not None and doc["id"] == want, asked
+    for asked in ("gh:cornellev/knowledge/README.md", "gh:cornellev/evil:nope.md", "nope/README.md"):
+        assert _indexed_github(gdb, asked, None) is None, asked        # never some other repo's README
+
+
+def test_an_ambiguous_path_names_the_candidates(gdb):
+    from mcp.server.mcpserver.exceptions import ToolError
+    from evil.knowledge.server import _indexed_github
+    gi.sync_github(gdb, FakeGitHub(), now=NOW)
+    cols = [c[1] for c in gdb.execute("PRAGMA table_info(pages)")]
+    row = dict(gdb.execute("SELECT * FROM pages WHERE id = 'gh:cornellev/evil:docs/setup.md'").fetchone())
+    row["id"] = "gh:cornellev/car:docs/setup.md"
+    gdb.execute(f"INSERT INTO pages ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})", [row[c] for c in cols])
+    with pytest.raises(ToolError, match="several repo files"):
+        _indexed_github(gdb, "docs/setup.md", None)
